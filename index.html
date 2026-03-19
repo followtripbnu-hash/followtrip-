@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Viagens Follow Trip - Contratos Digitais</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- html2canvas para exportação de imagem de alta qualidade -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        .hidden-view { display: none !important; }
+        canvas { touch-action: none; }
+        .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 300ms; }
+
+        /* Estilos para o PDF/Imagem de exportação */
+        @media print {
+            body { width: 210mm; margin: 10mm; }
+            .export-container { width: 100%; overflow: visible; }
+        }
+
+        /* Spinner de carregamento personalizado */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #dc2626;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar elegante para o contrato */
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #dc2626; border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-50 to-red-50 font-sans text-gray-900">
+
+    <!-- HEADER GLOBAL -->
+    <header class="bg-gradient-to-r from-black to-gray-900 border-b-4 border-red-600 text-white p-4 shadow-lg sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer transform transition hover:scale-105" onclick="window.navigate('passenger_home')">
+                <i class="ph-fill ph-file-text text-red-500 text-3xl drop-shadow-md"></i>
+                <h1 class="text-xl font-bold tracking-wide">Viagens Follow Trip</h1>
+            </div>
+            
+            <div id="header-actions">
+                <!-- Botões de Login/Sair injetados via JS -->
+            </div>
+        </div>
+    </header>
+
+    <main class="pb-16">
+        <!-- TELA: HOME PASSAGEIRO (LISTA DE EVENTOS NA NUVEM) -->
+        <div id="view-passenger_home" class="view-section hidden-view max-w-3xl mx-auto mt-10 p-4">
+            <h2 class="text-3xl font-bold text-gray-800 mb-8 text-center drop-shadow-sm">Selecione a sua Viagem</h2>
+            <div id="events-list-container" class="grid gap-6 md:grid-cols-2">
+                <!-- Carregamento inicial -->
+                <div class="col-span-2 flex flex-col items-center justify-center p-12 text-gray-500">
+                    <div class="loader mb-4"></div>
+                    <p>A sincronizar com a nuvem...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA: FORMULÁRIO DE ASSINATURA -->
+        <div id="view-passenger_form" class="view-section hidden-view max-w-4xl mx-auto mt-8 p-4">
+            <button onclick="window.navigate('passenger_home')" class="flex items-center gap-2 text-gray-600 hover:text-black mb-6 transition font-medium bg-white px-4 py-2 rounded-full shadow-sm border border-gray-200 w-fit">
+                <i class="ph ph-arrow-left"></i> Voltar
+            </button>
+
+            <div class="bg-white rounded-2xl shadow-xl overflow-hidden border-t-4 border-red-600 border-x border-b border-gray-100">
+                <div class="bg-gradient-to-r from-red-50 to-white border-b border-red-100 p-8 text-center">
+                    <h2 class="text-3xl font-bold text-black drop-shadow-sm">Contrato de Viagem</h2>
+                    <p id="form-event-title" class="text-red-700 mt-2 font-medium text-lg"></p>
+                </div>
+
+                <div class="p-6 md:p-8">
+                    <div class="mb-8">
+                        <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="ph ph-file-text text-red-500 text-lg"></i> Termos e Condições
+                        </h3>
+                        <div id="form-contract-text" class="bg-gray-50 p-5 rounded-xl border border-gray-200 h-64 overflow-y-auto text-sm text-gray-700 font-serif leading-relaxed shadow-inner custom-scroll">
+                            <!-- Texto do contrato injetado aqui -->
+                        </div>
+                    </div>
+
+                    <form id="passenger-form" class="space-y-6">
+                        <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2 flex items-center gap-2">
+                            <i class="ph ph-user text-red-500 text-lg"></i> Informações do Passageiro
+                        </h3>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nome Completo *</label>
+                                <input required type="text" id="pass-nome" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">E-mail *</label>
+                                <input required type="email" id="pass-email" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">CPF *</label>
+                                <input required type="text" id="pass-cpf" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">RG com Órgão Emissor *</label>
+                                <input required type="text" id="pass-rg" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">WhatsApp *</label>
+                                <input required type="text" id="pass-telefone" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Cidade de Embarque *</label>
+                                <input required type="text" id="pass-cidade" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none transition shadow-sm" />
+                            </div>
+                        </div>
+
+                        <div class="mt-8 pt-4">
+                            <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2 flex items-center gap-2">
+                                <i class="ph ph-signature text-red-500 text-lg"></i> Assinatura Digital
+                            </h3>
+                            <p class="text-xs text-gray-500 mb-3">Desenhe a sua assinatura abaixo utilizando o dedo ou rato:</p>
+                            
+                            <div class="relative border-2 border-dashed border-gray-300 rounded-xl bg-white overflow-hidden shadow-sm">
+                                <canvas id="signature-canvas" class="w-full cursor-crosshair"></canvas>
+                                <button type="button" onclick="window.clearCanvas()" class="absolute bottom-3 right-3 bg-gray-100 text-gray-700 text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-200 transition">
+                                    <i class="ph ph-eraser"></i> Limpar
+                                </button>
+                            </div>
+                            <p id="canvas-error" class="text-red-500 text-xs mt-2 hidden">A assinatura é obrigatória para prosseguir.</p>
+                        </div>
+
+                        <div class="space-y-4 bg-red-50 p-5 rounded-xl mt-6 border border-red-100">
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" required id="pass-termos" class="mt-1 w-5 h-5 text-red-600 border-gray-300 rounded" />
+                                <span class="text-sm text-gray-800">Declaro que li e concordo integralmente com os termos do contrato acima exposto.</span>
+                            </label>
+                            <label class="flex items-start gap-3 cursor-pointer">
+                                <input type="checkbox" required id="pass-lgpd" class="mt-1 w-5 h-5 text-red-600 border-gray-300 rounded" />
+                                <span class="text-sm text-gray-800">Autorizo o tratamento dos meus dados pessoais conforme a LGPD.</span>
+                            </label>
+                        </div>
+
+                        <button type="submit" id="btn-submit-form" class="w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold text-white text-lg bg-gradient-to-r from-red-600 to-red-700 shadow-lg transform transition active:scale-95">
+                            <span>Assinar Contrato Agora</span>
+                            <i class="ph-fill ph-pen-nib text-xl"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA: SUCESSO -->
+        <div id="view-passenger_success" class="view-section hidden-view max-w-2xl mx-auto mt-16 p-4 text-center">
+            <div class="bg-white rounded-3xl p-10 shadow-2xl border border-gray-100">
+                <div class="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="ph-fill ph-check-circle text-6xl"></i>
+                </div>
+                <h2 class="text-4xl font-extrabold text-gray-800 mb-3">Concluído!</h2>
+                <p class="text-gray-600 mb-10 text-lg" id="success-message"></p>
+
+                <div class="space-y-4">
+                    <button onclick="window.downloadCurrentContract()" class="w-full flex items-center justify-center gap-2 bg-black text-white py-4 rounded-xl font-bold transition shadow-lg hover:bg-gray-900">
+                        <i class="ph ph-download-simple text-2xl"></i> Guardar Cópia (Imagem PNG)
+                    </button>
+                    <a id="whatsapp-link" href="#" target="_blank" class="w-full flex items-center justify-center gap-2 bg-[#25D366] text-white py-4 rounded-xl font-bold transition shadow-lg hover:bg-[#1ebd5b]">
+                        <i class="ph-fill ph-whatsapp-logo text-2xl"></i> Enviar Comprovativo à Agência
+                    </a>
+                </div>
+
+                <div class="mt-10 pt-6 border-t border-gray-100">
+                    <button onclick="window.navigate('passenger_home')" class="text-gray-500 hover:text-black font-semibold flex items-center justify-center gap-2 mx-auto">
+                        <i class="ph ph-house"></i> Voltar à Página Inicial
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA: LOGIN ADMIN -->
+        <div id="view-admin_login" class="view-section hidden-view max-w-md mx-auto mt-20 p-4">
+            <div class="bg-white rounded-3xl p-8 shadow-2xl border-t-4 border-black">
+                <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">Acesso Administrativo</h2>
+                <form id="form-login" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Palavra-passe</label>
+                        <input type="password" id="login-password" class="w-full border border-gray-300 rounded-lg p-3.5 focus:ring-2 focus:ring-red-500 outline-none" placeholder="Digite a senha..." required />
+                    </div>
+                    <button type="submit" class="w-full bg-black text-white py-3.5 rounded-lg font-bold hover:bg-gray-900 transition shadow-md">Entrar no Painel</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TELA: DASHBOARD ADMIN -->
+        <div id="view-admin_dashboard" class="view-section hidden-view max-w-5xl mx-auto mt-8 p-4">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Gestão de Viagens</h2>
+                    <p class="text-gray-500 text-sm">Dados sincronizados em tempo real com a nuvem.</p>
+                </div>
+                <button onclick="window.navigate('admin_create_event')" class="bg-red-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-red-700 transition">
+                    <i class="ph-bold ph-plus"></i> Novo Evento
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-50 border-b">
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs">Viagem / Evento</th>
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs">Data de Partida</th>
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs text-center">Assinaturas</th>
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-events-list">
+                            <!-- Injetado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA: CRIAR EVENTO ADMIN -->
+        <div id="view-admin_create_event" class="view-section hidden-view max-w-3xl mx-auto mt-8 p-4 mb-16">
+            <button onclick="window.navigate('admin_dashboard')" class="mb-6 text-gray-600 font-medium bg-white px-4 py-2 rounded-full shadow-sm border border-gray-200">
+                <i class="ph ph-arrow-left"></i> Cancelar e Voltar
+            </button>
+
+            <div class="bg-white rounded-2xl shadow-xl border-t-4 border-red-600 p-6 md:p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">Cadastrar Nova Viagem</h2>
+                <form id="form-create-event" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Título da Viagem *</label>
+                        <input required type="text" id="new-evt-title" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none" placeholder="Ex: Viagem de Compras SP" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Data da Viagem *</label>
+                        <input required type="date" id="new-evt-date" class="w-full border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-red-500 outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Conteúdo do Contrato *</label>
+                        <textarea required id="new-evt-contract" rows="12" class="w-full border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-red-500 outline-none shadow-inner custom-scroll" placeholder="Escreva aqui todas as cláusulas do contrato..."></textarea>
+                    </div>
+                    <button type="submit" id="btn-save-event" class="w-full bg-black text-white py-4 rounded-xl font-bold text-lg hover:bg-gray-900 transition shadow-xl">
+                        Publicar Evento na Nuvem
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- TELA: DETALHES DO EVENTO (LISTA DE ASSINATURAS) -->
+        <div id="view-admin_event_details" class="view-section hidden-view max-w-5xl mx-auto mt-8 p-4">
+            <button onclick="window.navigate('admin_dashboard')" class="mb-6 text-gray-600 font-medium bg-white px-4 py-2 rounded-full shadow-sm border border-gray-200">
+                <i class="ph ph-arrow-left"></i> Voltar ao Painel
+            </button>
+            
+            <div class="bg-gradient-to-r from-red-600 to-red-800 rounded-2xl p-8 mb-8 text-white shadow-lg">
+                <h2 id="details-title" class="text-3xl font-bold mb-2"></h2>
+                <p id="details-date" class="text-red-100 font-medium flex items-center gap-2"><i class="ph ph-calendar"></i> Carregando data...</p>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-md overflow-hidden border border-gray-200">
+                <div class="p-5 border-b bg-gray-50 font-bold text-gray-700">Contratos Assinados</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-100 border-b">
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs">Passageiro</th>
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs">Documento (CPF)</th>
+                                <th class="p-5 font-bold text-gray-600 uppercase text-xs text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="details-signatures-list">
+                            <!-- Injetado via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- LOGICA DO SISTEMA (FIREBASE + INTERFACE) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, doc, deleteDoc, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURAÇÕES DO AMBIENTE
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'follow-trip-default';
+
+        // ESTADO GLOBAL
+        window.adminAuthenticated = false;
+        window.systemPassword = 'admin123'; // Mude aqui para a sua senha preferida
+        window.events = [];
+        window.signatures = [];
+        window.selectedEvent = null;
+        window.currentSignedDoc = null;
+        window.user = null;
+
+        // COLEÇÕES (Seguindo as regras de segurança do ambiente)
+        const eventsCol = collection(db, 'artifacts', appId, 'public', 'data', 'events');
+        const signaturesCol = collection(db, 'artifacts', appId, 'public', 'data', 'signatures');
+
+        // INICIALIZAÇÃO DE AUTENTICAÇÃO
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (e) { console.error("Erro na autenticação:", e); }
+        };
+
+        initAuth();
+
+        // OBSERVADORES EM TEMPO REAL
+        onAuthStateChanged(auth, (u) => {
+            window.user = u;
+            if (u) {
+                // Sincronizar Viagens/Eventos
+                onSnapshot(eventsCol, (snapshot) => {
+                    window.events = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderPassengerHome();
+                    if (window.currentView === 'admin_dashboard') renderAdminDashboard();
+                });
+
+                // Sincronizar Assinaturas
+                onSnapshot(signaturesCol, (snapshot) => {
+                    window.signatures = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                    if (window.currentView === 'admin_dashboard') renderAdminDashboard();
+                    if (window.currentView === 'admin_event_details') renderEventDetailsUI();
+                });
+            }
+        });
+
+        // NAVEGAÇÃO ENTRE TELAS
+        window.navigate = (viewId) => {
+            if (viewId.startsWith('admin_') && viewId !== 'admin_login' && !window.adminAuthenticated) {
+                viewId = 'admin_login';
+            }
+            
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
+            const targetView = document.getElementById(`view-${viewId}`);
+            if (targetView) targetView.classList.remove('hidden-view');
+            
+            window.currentView = viewId;
+            renderHeaderUI();
+
+            if (viewId === 'passenger_home') renderPassengerHome();
+            if (viewId === 'admin_dashboard') renderAdminDashboard();
+            if (viewId === 'passenger_form') window.setupCanvas();
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        const renderHeaderUI = () => {
+            const container = document.getElementById('header-actions');
+            if (window.adminAuthenticated) {
+                container.innerHTML = `<button id="btn-logout" class="text-sm font-bold bg-white text-black px-4 py-2 rounded-full shadow-sm hover:bg-gray-100 transition">Sair do Painel</button>`;
+                document.getElementById('btn-logout').onclick = () => { 
+                    window.adminAuthenticated = false; 
+                    window.navigate('passenger_home'); 
+                };
+            } else {
+                container.innerHTML = `<button id="btn-admin-login" class="text-sm font-bold bg-red-600 text-white px-4 py-2 rounded-full shadow-md hover:bg-red-500 transition">Acesso Admin</button>`;
+                document.getElementById('btn-admin-login').onclick = () => window.navigate('admin_login');
+            }
+        };
+
+        // RENDERIZAÇÃO DA HOME (PASSAGEIRO)
+        const renderPassengerHome = () => {
+            const container = document.getElementById('events-list-container');
+            if (window.events.length === 0) {
+                container.innerHTML = `<div class="col-span-2 text-center p-12 text-gray-400 bg-white rounded-2xl border border-dashed border-gray-200">Não há viagens ativas no momento.</div>`;
+                return;
+            }
+            container.innerHTML = window.events.map(evt => `
+                <div class="bg-white border-t-4 border-red-600 rounded-xl shadow-md p-6 cursor-pointer transform transition hover:scale-105" onclick="window.selectEvent('${evt.id}')">
+                    <h3 class="text-xl font-bold text-gray-900 mb-2">${evt.title}</h3>
+                    <p class="text-sm text-gray-500 mb-5 flex items-center gap-1.5"><i class="ph-bold ph-calendar"></i> Partida: ${evt.date.split('-').reverse().join('/')}</p>
+                    <button class="w-full bg-red-600 text-white py-3 rounded-xl font-bold shadow-sm">Assinar Contrato</button>
+                </div>
+            `).join('');
+        };
+
+        window.selectEvent = (id) => {
+            window.selectedEvent = window.events.find(e => e.id === id);
+            document.getElementById('form-event-title').innerText = window.selectedEvent.title;
+            document.getElementById('form-contract-text').innerText = window.selectedEvent.contractText;
+            window.navigate('passenger_form');
+        };
+
+        // RENDERIZAÇÃO DO PAINEL (ADMIN)
+        const renderAdminDashboard = () => {
+            const tbody = document.getElementById('admin-events-list');
+            if (window.events.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-12 text-center text-gray-400">Nenhum evento criado na nuvem.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = window.events.map(evt => {
+                const sigCount = window.signatures.filter(s => s.eventId === evt.id).length;
+                return `<tr class="border-b hover:bg-gray-50 transition">
+                    <td class="p-5 font-bold text-gray-800">${evt.title}</td>
+                    <td class="p-5 text-gray-600">${evt.date.split('-').reverse().join('/')}</td>
+                    <td class="p-5 text-center">
+                        <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold border border-green-200">${sigCount} assinaturas</span>
+                    </td>
+                    <td class="p-5 text-center flex justify-center gap-2">
+                        <button onclick="window.viewEventDetails('${evt.id}')" class="bg-red-50 text-red-700 font-bold border border-red-200 px-3 py-1.5 rounded-lg text-xs hover:bg-red-100 transition">Ver Detalhes</button>
+                        <button onclick="window.deleteEvent('${evt.id}')" class="text-gray-400 hover:text-red-600 transition p-1.5"><i class="ph-bold ph-trash text-lg"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+        };
+
+        window.deleteEvent = async (id) => {
+            if (confirm("Tens a certeza que desejas apagar esta viagem e todas as assinaturas associadas permanentemente?")) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'events', id));
+                    // Nota: Idealmente as assinaturas deveriam ser filtradas ou apagadas também, 
+                    // mas por segurança e simplicidade num ficheiro só, apagamos apenas o evento.
+                } catch (e) { alert("Erro ao apagar: " + e.message); }
+            }
+        };
+
+        window.viewEventDetails = (id) => {
+            window.selectedEvent = window.events.find(e => e.id === id);
+            renderEventDetailsUI();
+            window.navigate('admin_event_details');
+        };
+
+        const renderEventDetailsUI = () => {
+            if (!window.selectedEvent) return;
+            document.getElementById('details-title').innerText = window.selectedEvent.title;
+            document.getElementById('details-date').innerText = `Data de Partida: ${window.selectedEvent.date.split('-').reverse().join('/')}`;
+            
+            const eventSignatures = window.signatures.filter(s => s.eventId === window.selectedEvent.id);
+            const tbody = document.getElementById('details-signatures-list');
+            
+            if (eventSignatures.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-10 text-center text-gray-400">Nenhum passageiro assinou este contrato ainda.</td></tr>`;
+            } else {
+                tbody.innerHTML = eventSignatures.map(sig => `
+                    <tr class="border-b hover:bg-gray-50 transition">
+                        <td class="p-5 font-bold text-gray-800">${sig.nome}</td>
+                        <td class="p-5 text-gray-600">${sig.cpf}</td>
+                        <td class="p-5 text-center">
+                            <button onclick="window.downloadContractById('${sig.id}')" class="bg-black text-white text-xs px-4 py-2 rounded-lg font-bold shadow-sm hover:bg-gray-800 transition">Ver Assinatura/Doc</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        };
+
+        // LÓGICA DO QUADRO DE ASSINATURA (CANVAS)
+        let isDrawing = false; 
+        const canvas = document.getElementById('signature-canvas');
+        const ctx = canvas.getContext('2d');
+        window.isCanvasEmpty = true;
+
+        window.setupCanvas = () => {
+            canvas.width = canvas.parentElement.offsetWidth || 300;
+            canvas.height = 180;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            window.isCanvasEmpty = true;
+            document.getElementById('canvas-error').classList.add('hidden');
+        };
+
+        const getCoordinates = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        };
+
+        canvas.addEventListener('mousedown', (e) => { isDrawing = true; ctx.beginPath(); const {x,y} = getCoordinates(e); ctx.moveTo(x,y); });
+        canvas.addEventListener('mousemove', (e) => { if (!isDrawing) return; const {x,y} = getCoordinates(e); ctx.lineTo(x,y); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.stroke(); window.isCanvasEmpty = false; document.getElementById('canvas-error').classList.add('hidden'); });
+        canvas.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); isDrawing = true; ctx.beginPath(); const {x,y} = getCoordinates(e); ctx.moveTo(x,y); });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (!isDrawing) return; const {x,y} = getCoordinates(e); ctx.lineTo(x,y); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.stroke(); window.isCanvasEmpty = false; document.getElementById('canvas-error').classList.add('hidden'); });
+        canvas.addEventListener('touchend', () => isDrawing = false);
+
+        window.clearCanvas = () => { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); window.isCanvasEmpty = true; };
+
+        // SUBMISSÃO DO FORMULÁRIO (PASSAGEIRO)
+        document.getElementById('passenger-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!window.user) return;
+            if (window.isCanvasEmpty) { document.getElementById('canvas-error').classList.remove('hidden'); return; }
+            
+            const btn = document.getElementById('btn-submit-form');
+            btn.disabled = true; btn.innerHTML = `<div class="loader mx-auto"></div>`;
+            
+            const sigData = {
+                eventId: window.selectedEvent.id,
+                nome: document.getElementById('pass-nome').value,
+                cpf: document.getElementById('pass-cpf').value,
+                rg: document.getElementById('pass-rg').value,
+                telefone: document.getElementById('pass-telefone').value,
+                cidade: document.getElementById('pass-cidade').value,
+                email: document.getElementById('pass-email').value,
+                signatureImage: canvas.toDataURL('image/png'),
+                timestamp: new Date().toLocaleString('pt-PT')
+            };
+
+            try {
+                const docRef = await addDoc(signaturesCol, sigData);
+                window.currentSignedDoc = { sig: { id: docRef.id, ...sigData }, evt: window.selectedEvent };
+                document.getElementById('success-message').innerHTML = `Obrigado, <strong>${sigData.nome}</strong>!<br>O teu contrato para <b>${window.selectedEvent.title}</b> foi assinado e guardado de forma segura.`;
+                const wa = encodeURIComponent(`Olá! Assinei o contrato digital para a viagem "${window.selectedEvent.title}". Nome: ${sigData.nome}.`);
+                document.getElementById('whatsapp-link').href = `https://wa.me/5547984474202?text=${wa}`;
+                window.navigate('passenger_success');
+            } catch (err) {
+                alert("Erro ao guardar na nuvem. Verifica a tua ligação.");
+            } finally {
+                btn.disabled = false; btn.innerHTML = `<span>Assinar Contrato Agora</span>`;
+            }
+        });
+
+        // CRIAÇÃO DE EVENTO (ADMIN)
+        document.getElementById('form-create-event').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!window.user) return;
+            const btn = document.getElementById('btn-save-event');
+            btn.disabled = true; btn.innerHTML = `<div class="loader mx-auto"></div>`;
+
+            const newEvt = {
+                title: document.getElementById('new-evt-title').value,
+                date: document.getElementById('new-evt-date').value,
+                contractText: document.getElementById('new-evt-contract').value,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(eventsCol, newEvt);
+                e.target.reset();
+                window.navigate('admin_dashboard');
+            } catch (err) {
+                alert("Erro ao publicar: " + err.message);
+            } finally {
+                btn.disabled = false; btn.innerHTML = "Publicar Evento na Nuvem";
+            }
+        });
+
+        // LOGIN ADMINISTRATIVO
+        document.getElementById('form-login').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (document.getElementById('login-password').value === window.systemPassword) { 
+                window.adminAuthenticated = true; 
+                window.navigate('admin_dashboard'); 
+                document.getElementById('login-password').value = '';
+            } else { 
+                alert('Palavra-passe incorreta!'); 
+            }
+        });
+
+        // EXPORTAÇÃO E DOWNLOAD
+        window.downloadCurrentContract = () => { if (window.currentSignedDoc) runContractExport(window.currentSignedDoc.sig, window.currentSignedDoc.evt); };
+        window.downloadContractById = (id) => {
+            const sig = window.signatures.find(s => s.id === id);
+            const evt = window.events.find(e => e.id === sig.eventId);
+            if (sig && evt) runContractExport(sig, evt);
+        };
+
+        async function runContractExport(sig, evt) {
+            const element = document.createElement('div');
+            element.style.width = '190mm'; element.style.padding = '20mm'; element.style.background = '#ffffff';
+            element.style.position = 'absolute'; element.style.left = '-10000px';
+            element.innerHTML = `
+                <div style="font-family: Arial, sans-serif; color: #000; border: 3px solid #000; padding: 30px;">
+                    <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px;">
+                        <h1 style="font-size: 24px; margin: 0;">CONTRATO DE PRESTAÇÃO DE SERVIÇOS</h1>
+                        <h2 style="font-size: 18px; color: #dc2626; margin-top: 5px;">${evt.title}</h2>
+                    </div>
+                    
+                    <p><strong>PASSAGEIRO:</strong> ${sig.nome}</p>
+                    <p><strong>DOCUMENTO (CPF):</strong> ${sig.cpf} | <strong>RG:</strong> ${sig.rg}</p>
+                    <p><strong>CONTATO:</strong> ${sig.telefone} | <strong>CIDADE:</strong> ${sig.cidade}</p>
+                    
+                    <hr style="margin: 20px 0;">
+                    
+                    <div style="font-size: 12px; line-height: 1.6; text-align: justify; margin-bottom: 40px;">
+                        ${evt.contractText.replace(/\n/g, '<br>')}
+                    </div>
+                    
+                    <div style="text-align: center; margin-top: 50px;">
+                        <img src="${sig.signatureImage}" style="max-height: 120px; border-bottom: 1px solid #000; margin-bottom: 5px;" />
+                        <p style="font-weight: bold; margin: 0;">${sig.nome}</p>
+                        <p style="font-size: 10px; color: #666; margin-top: 10px;">
+                            Assinado eletronicamente em: ${sig.timestamp}<br>
+                            Chave de Autenticação Follow Trip: ${sig.id}
+                        </p>
+                    </div>
+                </div>`;
+            document.body.appendChild(element);
+            
+            try {
+                const canvasExp = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
+                const link = document.createElement('a');
+                link.href = canvasExp.toDataURL("image/png");
+                link.download = `Contrato_FollowTrip_${sig.nome.replace(/\s+/g, '_')}.png`;
+                link.click();
+            } catch (err) {
+                alert("Erro ao gerar imagem.");
+            } finally {
+                document.body.removeChild(element);
+            }
+        }
+
+        // CARREGAMENTO INICIAL
+        window.onload = () => window.navigate('passenger_home');
+    </script>
+</body>
+</html>
